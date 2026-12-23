@@ -169,4 +169,33 @@ class DokumentasiProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Membuat salinan backup catatan JSON pendamping.
+  Future<String?> backupCatatan() async {
+    _pesanError = null;
+    try {
+      return await _penyimpananService.backupCatatanJson();
+    } catch (e) {
+      _pesanError = 'Gagal membuat backup catatan: $e';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<File>> daftarBackupCatatan() =>
+      _penyimpananService.daftarBackupCatatan();
+
+  /// Memulihkan catatan JSON dari berkas backup lalu memuat ulang daftar foto.
+  Future<bool> pulihkanCatatan(String pathBackup) async {
+    _pesanError = null;
+    try {
+      await _penyimpananService.pulihkanCatatanJson(pathBackup);
+      await muatDariPenyimpanan();
+      return true;
+    } catch (e) {
+      _pesanError = 'Gagal memulihkan catatan: $e';
+      notifyListeners();
+      return false;
+    }
+  }
 }

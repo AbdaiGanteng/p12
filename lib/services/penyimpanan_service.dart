@@ -121,4 +121,51 @@ class PenyimpananService {
     }
     await Gal.putImage(pathPermanen);
   }
+
+  static const String awalanBackup = 'catatan_backup_';
+
+  /// Menyalin catatan_dokumentasi.json menjadi berkas backup bertanggal.
+  Future<String> backupCatatanJson() async {
+    final sumber = await _berkasCatatan();
+    if (!await sumber.exists()) {
+      throw FileSystemException(
+        'Berkas catatan belum ada untuk dibackup',
+        sumber.path,
+      );
+    }
+    final dir = await direktoriPermanen();
+    final sekarang = DateTime.now();
+    String dua(int n) => n.toString().padLeft(2, '0');
+    final timestamp =
+        '${sekarang.year}${dua(sekarang.month)}${dua(sekarang.day)}_'
+        '${dua(sekarang.hour)}${dua(sekarang.minute)}${dua(sekarang.second)}';
+    final tujuan = File('${dir.path}/$awalanBackup$timestamp.json');
+    final hasil = await sumber.copy(tujuan.path);
+    return hasil.path;
+  }
+
+  /// Mendaftar seluruh berkas backup catatan JSON, terbaru lebih dulu.
+  Future<List<File>> daftarBackupCatatan() async {
+    final semua = await daftarBerkas();
+    return semua.where((berkas) {
+      final nama = berkas.path.split('/').last;
+      return nama.startsWith(awalanBackup) && nama.endsWith('.json');
+    }).toList();
+  }
+
+  /// Memulihkan catatan_dokumentasi.json dari berkas backup terpilih.
+  Future<void> pulihkanCatatanJson(String pathBackup) async {
+    final dir = await direktoriPermanen();
+    if (!pathBackup.startsWith('${dir.path}/')) {
+      throw ArgumentError(
+        'Berkas backup di luar direktori aplikasi tidak diizinkan.',
+      );
+    }
+    final backup = File(pathBackup);
+    if (!await backup.exists()) {
+      throw FileSystemException('Berkas backup tidak ditemukan', pathBackup);
+    }
+    final catatan = await _berkasCatatan();
+    await backup.copy(catatan.path);
+  }
 }
