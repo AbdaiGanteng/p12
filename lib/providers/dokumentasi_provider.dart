@@ -19,10 +19,19 @@ class DokumentasiProvider extends ChangeNotifier {
   final List<FotoDokumentasi> _daftarFoto = [];
   bool _isLoading = false;
   String? _pesanError;
+  bool _kompresiAktif = true;
+  int? _ukuranFotoTerakhir;
 
   List<FotoDokumentasi> get daftarFoto => List.unmodifiable(_daftarFoto);
   bool get isLoading => _isLoading;
   String? get pesanError => _pesanError;
+  bool get kompresiAktif => _kompresiAktif;
+  int? get ukuranFotoTerakhir => _ukuranFotoTerakhir;
+
+  void aturKompresi(bool aktif) {
+    _kompresiAktif = aktif;
+    notifyListeners();
+  }
 
   void bersihkanError() {
     _pesanError = null;
@@ -36,8 +45,8 @@ class DokumentasiProvider extends ChangeNotifier {
     String keterangan = '',
   }) async {
     final pathCache = dariKamera
-        ? await _kameraService.ambilDariKamera()
-        : await _kameraService.pilihDariGaleri();
+        ? await _kameraService.ambilDariKamera(kompres: _kompresiAktif)
+        : await _kameraService.pilihDariGaleri(kompres: _kompresiAktif);
     if (pathCache == null) return false; // pengguna membatalkan
     return tambahFotoDariCache(
       pathCache,
@@ -60,6 +69,7 @@ class DokumentasiProvider extends ChangeNotifier {
       final id = sekarang.millisecondsSinceEpoch.toString();
       final pathPermanen =
           await _penyimpananService.salinKePermanen(pathCache, id);
+      _ukuranFotoTerakhir = await File(pathPermanen).length();
       final foto = FotoDokumentasi(
         id: id,
         pathFoto: pathCache,
