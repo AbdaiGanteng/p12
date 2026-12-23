@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/foto_dokumentasi.dart';
+import '../providers/dokumentasi_provider.dart';
 import '../utils/format_ukuran.dart';
+import '../utils/izin_perangkat.dart';
 
 class DetailFotoScreen extends StatelessWidget {
   final FotoDokumentasi foto;
@@ -11,11 +14,68 @@ class DetailFotoScreen extends StatelessWidget {
 
   const DetailFotoScreen({super.key, required this.foto, required this.pathFoto});
 
+  Future<void> _eksporKeGaleri(BuildContext context) async {
+    final status = await mintaIzinGaleri();
+    if (!context.mounted) return;
+
+    if (status == StatusIzin.ditolak) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Izin media ditolak. Foto tidak dapat diekspor ke galeri.'),
+        ),
+      );
+      return;
+    }
+
+    if (status == StatusIzin.ditolakPermanen) {
+      final buka = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Izin Media Diperlukan'),
+          content: const Text(
+            'Izin akses foto/media ditolak permanen. '
+            'Aktifkan izin melalui Pengaturan aplikasi untuk mengekspor foto.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Buka Pengaturan'),
+            ),
+          ],
+        ),
+      );
+      if (buka == true) await bukaPengaturanAplikasi();
+      return;
+    }
+
+    final provider = context.read<DokumentasiProvider>();
+    final berhasil = await provider.eksporFotoKeGaleri(foto);
+    if (!context.mounted) return;
+
+    final pesan = berhasil
+        ? 'Foto berhasil diekspor ke galeri publik.'
+        : (provider.pesanError ?? 'Gagal mengekspor foto ke galeri.');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final berkas = File(pathFoto);
     return Scaffold(
-      appBar: AppBar(title: Text(foto.judul)),
+      appBar: AppBar(
+        title: Text(foto.judul),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.save_alt),
+            tooltip: 'Ekspor ke Galeri',
+            onPressed: () => _eksporKeGaleri(context),
+          ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

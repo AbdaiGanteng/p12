@@ -140,4 +140,23 @@ class DokumentasiProvider extends ChangeNotifier {
     await _penyimpananService.simpanCatatanJson(_daftarFoto);
     notifyListeners();
   }
+
+  /// Mengekspor foto permanen ke galeri publik perangkat.
+  Future<bool> eksporFotoKeGaleri(FotoDokumentasi foto) async {
+    final pathPermanen = foto.pathPermanen;
+    if (pathPermanen == null || pathPermanen.isEmpty) {
+      _pesanError = 'Foto belum tersimpan di penyimpanan permanen.';
+      notifyListeners();
+      return false;
+    }
+    _pesanError = null;
+    try {
+      await _penyimpananService.eksporKeGaleriPublik(pathPermanen);
+      return true;
+    } catch (e) {
+      _pesanError = 'Gagal mengekspor foto ke galeri: $e';
+      notifyListeners();
+      return false;
+    }
+  }
 }
