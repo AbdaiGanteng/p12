@@ -7,6 +7,8 @@ import '../providers/dokumentasi_provider.dart';
 import '../utils/format_ukuran.dart';
 import 'detail_foto_screen.dart';
 
+enum ModeUrutanBerkas { terbaru, terlama, terbesar, terkecil }
+
 class DaftarBerkasScreen extends StatefulWidget {
   const DaftarBerkasScreen({super.key});
 
@@ -18,6 +20,7 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
   late Future<List<(File, int, DateTime)>> _berkasFuture;
   final TextEditingController _cariController = TextEditingController();
   String _kataKunci = '';
+  ModeUrutanBerkas _modeUrutan = ModeUrutanBerkas.terbaru;
 
   @override
   void initState() {
@@ -53,14 +56,31 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
     return p.endsWith('.jpg') || p.endsWith('.jpeg') || p.endsWith('.png');
   }
 
-  List<(File, int, DateTime)> _saringBerkas(
+  List<(File, int, DateTime)> _saringDanUrutkan(
     List<(File, int, DateTime)> daftar,
   ) {
     final query = _kataKunci.trim().toLowerCase();
-    if (query.isEmpty) return daftar;
-    return daftar
-        .where((item) => namaBerkas(item.$1.path).toLowerCase().contains(query))
-        .toList();
+    final hasil = query.isEmpty
+        ? List<(File, int, DateTime)>.of(daftar)
+        : daftar
+            .where(
+              (item) => namaBerkas(item.$1.path).toLowerCase().contains(query),
+            )
+            .toList();
+
+    hasil.sort((a, b) {
+      switch (_modeUrutan) {
+        case ModeUrutanBerkas.terbaru:
+          return b.$3.compareTo(a.$3);
+        case ModeUrutanBerkas.terlama:
+          return a.$3.compareTo(b.$3);
+        case ModeUrutanBerkas.terbesar:
+          return b.$2.compareTo(a.$2);
+        case ModeUrutanBerkas.terkecil:
+          return a.$2.compareTo(b.$2);
+      }
+    });
+    return hasil;
   }
 
   Future<void> _konfirmasiHapus(File berkas) async {
@@ -96,6 +116,36 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
       appBar: AppBar(
         title: const Text('Daftar Berkas'),
         actions: [
+          PopupMenuButton<ModeUrutanBerkas>(
+            icon: const Icon(Icons.sort),
+            tooltip: 'Urutkan berkas',
+            initialValue: _modeUrutan,
+            onSelected: (mode) {
+              setState(() => _modeUrutan = mode);
+            },
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(
+                value: ModeUrutanBerkas.terbaru,
+                checked: _modeUrutan == ModeUrutanBerkas.terbaru,
+                child: const Text('Tanggal: Terbaru'),
+              ),
+              CheckedPopupMenuItem(
+                value: ModeUrutanBerkas.terlama,
+                checked: _modeUrutan == ModeUrutanBerkas.terlama,
+                child: const Text('Tanggal: Terlama'),
+              ),
+              CheckedPopupMenuItem(
+                value: ModeUrutanBerkas.terbesar,
+                checked: _modeUrutan == ModeUrutanBerkas.terbesar,
+                child: const Text('Ukuran: Terbesar'),
+              ),
+              CheckedPopupMenuItem(
+                value: ModeUrutanBerkas.terkecil,
+                checked: _modeUrutan == ModeUrutanBerkas.terkecil,
+                child: const Text('Ukuran: Terkecil'),
+              ),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Segarkan',
@@ -148,7 +198,7 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
                     child: Text('Belum ada berkas di penyimpanan permanen.'),
                   );
                 }
-                final daftar = _saringBerkas(semuaBerkas);
+                final daftar = _saringDanUrutkan(semuaBerkas);
                 if (daftar.isEmpty) {
                   return Center(
                     child: Text(
