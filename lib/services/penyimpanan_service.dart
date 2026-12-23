@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/foto_dokumentasi.dart';
@@ -106,5 +107,18 @@ class PenyimpananService {
     } on FormatException {
       return [];
     }
+  }
+
+  /// Mengekspor satu foto permanen ke galeri publik perangkat.
+  Future<void> eksporKeGaleriPublik(String pathPermanen) async {
+    final dir = await direktoriPermanen();
+    if (!pathPermanen.startsWith('${dir.path}/')) {
+      throw ArgumentError('Hanya berkas permanen di direktori aplikasi yang dapat diekspor.');
+    }
+    final berkas = File(pathPermanen);
+    if (!await berkas.exists()) {
+      throw FileSystemException('Berkas foto permanen tidak ditemukan', pathPermanen);
+    }
+    await Gal.putImage(pathPermanen);
   }
 }
