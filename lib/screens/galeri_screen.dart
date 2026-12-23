@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/dokumentasi_provider.dart';
+import '../utils/format_ukuran.dart';
 import '../widgets/foto_card.dart';
 import 'daftar_berkas_screen.dart';
 import 'detail_foto_screen.dart';
@@ -13,9 +14,16 @@ class GaleriScreen extends StatelessWidget {
     final provider = context.read<DokumentasiProvider>();
     final berhasil = await provider.ambilDanSimpanFoto(dariKamera: dariKamera);
     if (!context.mounted) return;
-    final pesan = berhasil
-        ? 'Foto tersimpan permanen.'
-        : (provider.pesanError ?? 'Pengambilan foto dibatalkan.');
+    final String pesan;
+    if (berhasil) {
+      final ukuran = provider.ukuranFotoTerakhir;
+      final mode = provider.kompresiAktif ? 'terkompresi' : 'asli';
+      pesan = ukuran != null
+          ? 'Foto tersimpan permanen (${formatUkuran(ukuran)}, $mode).'
+          : 'Foto tersimpan permanen.';
+    } else {
+      pesan = provider.pesanError ?? 'Pengambilan foto dibatalkan.';
+    }
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(pesan)));
   }
@@ -27,6 +35,27 @@ class GaleriScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Dokumentasi Lapangan'),
         actions: [
+          IconButton(
+            icon: Icon(
+              provider.kompresiAktif ? Icons.compress : Icons.hd_outlined,
+            ),
+            tooltip: provider.kompresiAktif
+                ? 'Kompresi Foto: Aktif'
+                : 'Kompresi Foto: Nonaktif',
+            onPressed: () {
+              final baru = !provider.kompresiAktif;
+              provider.aturKompresi(baru);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    baru
+                        ? 'Kompresi foto diaktifkan (maks. 1280px, kualitas 70%).'
+                        : 'Kompresi foto dinonaktifkan (ukuran asli).',
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.folder_open),
             tooltip: 'Daftar Berkas',
