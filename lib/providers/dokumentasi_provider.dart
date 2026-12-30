@@ -3,29 +3,38 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/foto_dokumentasi.dart';
+import '../repositories/dokumentasi_repository.dart';
 import '../services/kamera_service.dart';
 import '../services/penyimpanan_service.dart';
 
 class DokumentasiProvider extends ChangeNotifier {
-  DokumentasiProvider({
-    KameraService? kameraService,
-    PenyimpananService? penyimpananService,
-  })  : _kameraService = kameraService ?? KameraService(),
-        _penyimpananService = penyimpananService ?? PenyimpananService();
-
+  final DokumentasiRepository _repository;
   final KameraService _kameraService;
   final PenyimpananService _penyimpananService;
 
-  final List<FotoDokumentasi> _daftarFoto = [];
-  bool _isLoading = false;
-  String? _pesanError;
-  bool _kompresiAktif = true;
-  int? _ukuranFotoTerakhir;
+  DokumentasiProvider({
+    DokumentasiRepository? repository,
+    KameraService? kameraService,
+    PenyimpananService? penyimpananService,
+  })  : _repository = repository ?? DokumentasiRepository(),
+        _kameraService = kameraService ?? KameraService(),
+        _penyimpananService = penyimpananService ?? PenyimpananService();
 
-  List<FotoDokumentasi> get daftarFoto => List.unmodifiable(_daftarFoto);
-  bool get isLoading => _isLoading;
+  List<FotoDokumentasi> _daftar = [];
+  List<FotoDokumentasi> get daftar => List.unmodifiable(_daftar);
+  List<FotoDokumentasi> get daftarFoto => daftar;
+
+  bool _memuat = false;
+  bool get memuat => _memuat;
+  bool get isLoading => _memuat;
+
+  String? _pesanError;
   String? get pesanError => _pesanError;
+
+  bool _kompresiAktif = true;
   bool get kompresiAktif => _kompresiAktif;
+
+  int? _ukuranFotoTerakhir;
   int? get ukuranFotoTerakhir => _ukuranFotoTerakhir;
 
   void aturKompresi(bool aktif) {
@@ -38,7 +47,84 @@ class DokumentasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengambil foto (kamera/galeri) lalu menyimpannya permanen.
+  Future<void> muat() async {
+    _memuat = true;
+    notifyListeners();
+    try {
+      _daftar = await _repository.getAll();
+    } catch (e) {
+      _pesanError = 'Gagal memuat data dokumentasi: $e';
+    } finally {
+      _memuat = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> muatDariPenyimpanan() => muat();
+
+  Future<void> tambah(FotoDokumentasi foto) async {
+    await _repository.insert(foto);
+    await muat();
+  }
+
+  Future<void> perbarui(FotoDokumentasi foto) async {
+    await _repository.update(foto);
+    await muat();
+  }
+
+  Future<void> hapus(FotoDokumentasi foto) async {
+    await _repository.delete(foto.id);
+    // Hapus berkas pathFoto dan pathPermanen (bila ada dan berbeda).
+    final daftarPath = <String>{
+      foto.pathFoto,
+      if (foto.pathPermanen != null) foto.pathPermanen!,
+    };
+    for (final path in daftarPath) {
+      if (path.isEmpty) continue;
+      final berkas = File(path);
+      if (await berkas.exists()) {
+        await berkas.delete();
+      }
+    }
+    await muat();
+  }
+
+  Future<void> cari(String kataKunci) async {
+    _daftar = kataKunci.trim().isEmpty
+        ? await _repository.getAll()
+        : await _repository.search(kataKunci.trim());
+    notifyListeners();
+  }
+
+  Future<void> urutkan({required bool terbaruDulu}) async {
+    _daftar = await _repository.getAllTerurut(terbaruDulu: terbaruDulu);
+    notifyListeners();
+  }
+
+  Future<void> imporDataContoh() async {
+    final sekarang = DateTime.now();
+    await _repository.insertBatch([
+      FotoDokumentasi(
+        id: 'contoh-1',
+        pathFoto: '',
+        pathPermanen: null,
+        judul: 'Contoh: Gerbang Kampus',
+        keterangan: 'Data contoh hasil impor batch',
+        waktuAmbil: sekarang,
+      ),
+      FotoDokumentasi(
+        id: 'contoh-2',
+        pathFoto: '',
+        pathPermanen: null,
+        judul: 'Contoh: Ruang Praktikum',
+        keterangan: 'Data contoh hasil impor batch',
+        waktuAmbil: sekarang.subtract(const Duration(minutes: 5)),
+      ),
+    ]);
+    await muat();
+  }
+
+  /// Mengambil foto (kamera/galeri) lalu menyimpannya permanen dan ke SQLite.
   Future<bool> ambilDanSimpanFoto({
     required bool dariKamera,
     String judul = '',
@@ -47,7 +133,7 @@ class DokumentasiProvider extends ChangeNotifier {
     final pathCache = dariKamera
         ? await _kameraService.ambilDariKamera(kompres: _kompresiAktif)
         : await _kameraService.pilihDariGaleri(kompres: _kompresiAktif);
-    if (pathCache == null) return false; // pengguna membatalkan
+    if (pathCache == null) return false;
     return tambahFotoDariCache(
       pathCache,
       judul: judul,
@@ -55,13 +141,13 @@ class DokumentasiProvider extends ChangeNotifier {
     );
   }
 
-  /// Menyalin foto dari cache ke permanen dan mencatat metadata.
+  /// Menyalin foto dari cache ke permanen dan mencatat metadata ke SQLite.
   Future<bool> tambahFotoDariCache(
     String pathCache, {
     String judul = '',
     String keterangan = '',
   }) async {
-    _isLoading = true;
+    _memuat = true;
     _pesanError = null;
     notifyListeners();
     try {
@@ -78,64 +164,30 @@ class DokumentasiProvider extends ChangeNotifier {
         keterangan: keterangan,
         waktuAmbil: sekarang,
       );
-      _daftarFoto.insert(0, foto);
-      await _penyimpananService.simpanCatatanJson(_daftarFoto);
+      await tambah(foto);
       return true;
     } catch (e) {
       _pesanError = 'Gagal menyimpan foto: $e';
+      _memuat = false;
+      notifyListeners();
       return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Memuat ulang daftar foto dari catatan JSON penyimpanan.
-  Future<void> muatDariPenyimpanan() async {
-    _isLoading = true;
-    notifyListeners();
-    try {
-      final tersimpan = await _penyimpananService.bacaCatatanJson();
-      _daftarFoto.clear();
-      for (final foto in tersimpan) {
-        final path = foto.pathPermanen;
-        if (path != null && await File(path).exists()) {
-          _daftarFoto.add(foto);
-        }
-      }
-      _daftarFoto.sort((a, b) => b.waktuAmbil.compareTo(a.waktuAmbil));
-    } catch (e) {
-      _pesanError = 'Gagal memuat data tersimpan: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
     }
   }
 
   Future<List<File>> daftarBerkas() => _penyimpananService.daftarBerkas();
 
-  /// Menghapus foto beserta berkas permanen dan catatan JSON-nya.
   Future<void> hapusFoto(String id) async {
-    final indeks = _daftarFoto.indexWhere((f) => f.id == id);
-    if (indeks < 0) return;
-    final foto = _daftarFoto[indeks];
-    try {
-      if (foto.pathPermanen != null) {
-        await _penyimpananService.hapusBerkas(foto.pathPermanen!);
-      }
-      _daftarFoto.removeAt(indeks);
-      await _penyimpananService.simpanCatatanJson(_daftarFoto);
-    } catch (e) {
-      _pesanError = 'Gagal menghapus foto: $e';
-    }
-    notifyListeners();
+    final foto = await _repository.getById(id);
+    if (foto == null) return;
+    await hapus(foto);
   }
 
-  /// Menghapus berkas dari DaftarBerkasScreen berdasarkan path.
   Future<void> hapusBerkasDariPath(String path) async {
-    final cocok = _daftarFoto.where((f) => f.pathPermanen == path);
+    final cocok = _daftar.where(
+      (f) => f.pathPermanen == path || f.pathFoto == path,
+    );
     if (cocok.isNotEmpty) {
-      await hapusFoto(cocok.first.id);
+      await hapus(cocok.first);
       return;
     }
     await _penyimpananService.hapusBerkas(path);
@@ -143,15 +195,11 @@ class DokumentasiProvider extends ChangeNotifier {
   }
 
   Future<void> perbaruiKeterangan(String id, String keterangan) async {
-    final indeks = _daftarFoto.indexWhere((f) => f.id == id);
-    if (indeks < 0) return;
-    _daftarFoto[indeks] =
-        _daftarFoto[indeks].copyWith(keterangan: keterangan);
-    await _penyimpananService.simpanCatatanJson(_daftarFoto);
-    notifyListeners();
+    final foto = await _repository.getById(id);
+    if (foto == null) return;
+    await perbarui(foto.copyWith(keterangan: keterangan));
   }
 
-  /// Mengekspor foto permanen ke galeri publik perangkat.
   Future<bool> eksporFotoKeGaleri(FotoDokumentasi foto) async {
     final pathPermanen = foto.pathPermanen;
     if (pathPermanen == null || pathPermanen.isEmpty) {
@@ -170,10 +218,10 @@ class DokumentasiProvider extends ChangeNotifier {
     }
   }
 
-  /// Membuat salinan backup catatan JSON pendamping.
   Future<String?> backupCatatan() async {
     _pesanError = null;
     try {
+      await _penyimpananService.simpanCatatanJson(_daftar);
       return await _penyimpananService.backupCatatanJson();
     } catch (e) {
       _pesanError = 'Gagal membuat backup catatan: $e';
@@ -185,12 +233,13 @@ class DokumentasiProvider extends ChangeNotifier {
   Future<List<File>> daftarBackupCatatan() =>
       _penyimpananService.daftarBackupCatatan();
 
-  /// Memulihkan catatan JSON dari berkas backup lalu memuat ulang daftar foto.
   Future<bool> pulihkanCatatan(String pathBackup) async {
     _pesanError = null;
     try {
       await _penyimpananService.pulihkanCatatanJson(pathBackup);
-      await muatDariPenyimpanan();
+      final dipulihkan = await _penyimpananService.bacaCatatanJson();
+      await _repository.insertBatch(dipulihkan);
+      await muat();
       return true;
     } catch (e) {
       _pesanError = 'Gagal memulihkan catatan: $e';
