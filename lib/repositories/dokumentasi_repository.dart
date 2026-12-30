@@ -114,6 +114,39 @@ class DokumentasiRepository {
     return baris.map(FotoDokumentasi.fromMap).toList();
   }
 
+  Future<List<FotoDokumentasi>> getHalaman({
+    int limit = 10,
+    int offset = 0,
+    bool terbaruDulu = true,
+    String? kategoriId,
+    String? kataKunci,
+  }) async {
+    final db = await _db;
+    final arah = terbaruDulu ? 'DESC' : 'ASC';
+    final kondisi = <String>[];
+    final args = <Object?>[];
+
+    if (kataKunci != null && kataKunci.trim().isNotEmpty) {
+      final pola = '%${kataKunci.trim()}%';
+      kondisi.add('(d.judul LIKE ? OR d.keterangan LIKE ?)');
+      args.addAll([pola, pola]);
+    }
+    if (kategoriId != null && kategoriId.isNotEmpty) {
+      kondisi.add('d.kategori_id = ?');
+      args.add(kategoriId);
+    }
+
+    final whereClause =
+        kondisi.isEmpty ? '' : 'WHERE ${kondisi.join(' AND ')}';
+    args.addAll([limit, offset]);
+
+    final baris = await db.rawQuery(
+      '$_selectJoin $whereClause ORDER BY d.waktu_ambil $arah LIMIT ? OFFSET ?',
+      args,
+    );
+    return baris.map(FotoDokumentasi.fromMap).toList();
+  }
+
   Future<List<Kategori>> getAllKategori() async {
     final db = await _db;
     final baris = await db.query(

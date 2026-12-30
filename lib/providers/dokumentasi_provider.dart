@@ -35,6 +35,14 @@ class DokumentasiProvider extends ChangeNotifier {
   String _kataKunciAktif = '';
   bool _terbaruDulu = true;
 
+  static const int ukuranHalaman = 10;
+  int _offset = 0;
+  bool _masihAdaData = true;
+  bool get masihAdaData => _masihAdaData;
+
+  bool _memuatLagi = false;
+  bool get memuatLagi => _memuatLagi;
+
   bool _memuat = false;
   bool get memuat => _memuat;
   bool get isLoading => _memuat;
@@ -58,26 +66,53 @@ class DokumentasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _muatHalamanPertama() async {
+    _offset = 0;
+    final hasil = await _repository.getHalaman(
+      limit: ukuranHalaman,
+      offset: 0,
+      terbaruDulu: _terbaruDulu,
+      kategoriId: _kategoriTerpilih,
+      kataKunci: _kataKunciAktif,
+    );
+    _daftar = hasil;
+    _offset = hasil.length;
+    _masihAdaData = hasil.length == ukuranHalaman;
+  }
+
   Future<void> muat() async {
     _memuat = true;
     notifyListeners();
     try {
       _daftarKategori = await _repository.getAllKategori();
-      if (_kataKunciAktif.isNotEmpty) {
-        _daftar = await _repository.search(
-          _kataKunciAktif,
-          kategoriId: _kategoriTerpilih,
-        );
-      } else {
-        _daftar = await _repository.getAllTerurut(
-          terbaruDulu: _terbaruDulu,
-          kategoriId: _kategoriTerpilih,
-        );
-      }
+      await _muatHalamanPertama();
     } catch (e) {
       _pesanError = 'Gagal memuat data dokumentasi: $e';
     } finally {
       _memuat = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> muatLagi() async {
+    if (_memuat || _memuatLagi || !_masihAdaData) return;
+    _memuatLagi = true;
+    notifyListeners();
+    try {
+      final tambahan = await _repository.getHalaman(
+        limit: ukuranHalaman,
+        offset: _offset,
+        terbaruDulu: _terbaruDulu,
+        kategoriId: _kategoriTerpilih,
+        kataKunci: _kataKunciAktif,
+      );
+      _daftar = [..._daftar, ...tambahan];
+      _offset += tambahan.length;
+      _masihAdaData = tambahan.length == ukuranHalaman;
+    } catch (e) {
+      _pesanError = 'Gagal memuat data berikutnya: $e';
+    } finally {
+      _memuatLagi = false;
       notifyListeners();
     }
   }
@@ -113,40 +148,19 @@ class DokumentasiProvider extends ChangeNotifier {
 
   Future<void> cari(String kataKunci) async {
     _kataKunciAktif = kataKunci.trim();
-    _daftar = _kataKunciAktif.isEmpty
-        ? await _repository.getAllTerurut(
-            terbaruDulu: _terbaruDulu,
-            kategoriId: _kategoriTerpilih,
-          )
-        : await _repository.search(
-            _kataKunciAktif,
-            kategoriId: _kategoriTerpilih,
-          );
+    await _muatHalamanPertama();
     notifyListeners();
   }
 
   Future<void> urutkan({required bool terbaruDulu}) async {
     _terbaruDulu = terbaruDulu;
-    _daftar = await _repository.getAllTerurut(
-      terbaruDulu: terbaruDulu,
-      kategoriId: _kategoriTerpilih,
-    );
+    await _muatHalamanPertama();
     notifyListeners();
   }
 
   Future<void> filterKategori(String? kategoriId) async {
     _kategoriTerpilih = kategoriId;
-    if (_kataKunciAktif.isNotEmpty) {
-      _daftar = await _repository.search(
-        _kataKunciAktif,
-        kategoriId: _kategoriTerpilih,
-      );
-    } else {
-      _daftar = await _repository.getAllTerurut(
-        terbaruDulu: _terbaruDulu,
-        kategoriId: _kategoriTerpilih,
-      );
-    }
+    await _muatHalamanPertama();
     notifyListeners();
   }
 
