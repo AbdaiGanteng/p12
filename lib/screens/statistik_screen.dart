@@ -57,7 +57,8 @@ class _StatistikScreenState extends State<StatistikScreen> {
               child: Text('Gagal memuat statistik: ${snapshot.error}'),
             );
           }
-          final (perKategori, perBulan) = snapshot.data ?? ([], []);
+          final (perKategori, perBulan) =
+              snapshot.data ?? (<StatistikItem>[], <StatistikItem>[]);
           final total = perKategori.fold<int>(0, (sum, e) => sum + e.jumlah);
 
           if (total == 0) {
