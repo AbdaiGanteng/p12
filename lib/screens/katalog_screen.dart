@@ -45,6 +45,23 @@ class _KatalogScreenState extends State<KatalogScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
   }
 
+  Future<void> _eksporCsv(BuildContext context) async {
+    final provider = context.read<DokumentasiProvider>();
+    final path = await provider.eksporCsv();
+    if (!context.mounted) return;
+    if (path != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CSV berhasil diekspor ke:\n$path')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(provider.pesanError ?? 'Gagal mengekspor CSV.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DokumentasiProvider>();
@@ -75,25 +92,51 @@ class _KatalogScreenState extends State<KatalogScreen> {
               );
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.photo_library),
-            tooltip: 'Galeri Foto',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const GaleriScreen()),
-              );
+          PopupMenuButton<String>(
+            tooltip: 'Menu lainnya',
+            onSelected: (aksi) {
+              if (aksi == 'csv') {
+                _eksporCsv(context);
+              } else if (aksi == 'galeri') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const GaleriScreen()),
+                );
+              } else if (aksi == 'berkas') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DaftarBerkasScreen(),
+                  ),
+                );
+              }
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.folder_open),
-            tooltip: 'Daftar Berkas',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const DaftarBerkasScreen()),
-              );
-            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'csv',
+                child: ListTile(
+                  leading: Icon(Icons.download),
+                  title: Text('Ekspor CSV'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'galeri',
+                child: ListTile(
+                  leading: Icon(Icons.photo_library),
+                  title: Text('Galeri Foto'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'berkas',
+                child: ListTile(
+                  leading: Icon(Icons.folder_open),
+                  title: Text('Daftar Berkas'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
           ),
         ],
       ),

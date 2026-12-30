@@ -307,4 +307,17 @@ class DokumentasiProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Mengekspor seluruh data dokumentasi dari SQLite ke berkas katalog.csv.
+  Future<String?> eksporCsv() async {
+    _pesanError = null;
+    try {
+      final semua = await _repository.getAll();
+      return await _penyimpananService.eksporKeCsv(semua);
+    } catch (e) {
+      _pesanError = 'Gagal mengekspor CSV: $e';
+      notifyListeners();
+      return null;
+    }
+  }
 }
