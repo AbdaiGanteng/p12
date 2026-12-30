@@ -168,4 +168,38 @@ class PenyimpananService {
     final catatan = await _berkasCatatan();
     await backup.copy(catatan.path);
   }
+
+  static const String namaCsv = 'katalog.csv';
+
+  String _escapeCsv(String? nilai) {
+    final teks = nilai ?? '';
+    if (teks.contains(',') ||
+        teks.contains('"') ||
+        teks.contains('\n') ||
+        teks.contains('\r')) {
+      return '"${teks.replaceAll('"', '""')}"';
+    }
+    return teks;
+  }
+
+  /// Mengekspor seluruh baris dokumentasi menjadi berkas katalog.csv
+  /// di direktori dokumen aplikasi.
+  Future<String> eksporKeCsv(List<FotoDokumentasi> daftar) async {
+    final dokumen = await getApplicationDocumentsDirectory();
+    final berkas = File('${dokumen.path}/$namaCsv');
+    final buffer = StringBuffer();
+    buffer.writeln('id,judul,path_foto,path_permanen,keterangan,waktu_ambil');
+    for (final foto in daftar) {
+      buffer.writeln([
+        _escapeCsv(foto.id),
+        _escapeCsv(foto.judul),
+        _escapeCsv(foto.pathFoto),
+        _escapeCsv(foto.pathPermanen),
+        _escapeCsv(foto.keterangan),
+        _escapeCsv(foto.waktuAmbil.toIso8601String()),
+      ].join(','));
+    }
+    await berkas.writeAsString(buffer.toString(), flush: true);
+    return berkas.path;
+  }
 }
