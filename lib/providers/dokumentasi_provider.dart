@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/foto_dokumentasi.dart';
+import '../models/kategori.dart';
 import '../repositories/dokumentasi_repository.dart';
 import '../services/kamera_service.dart';
 import '../services/penyimpanan_service.dart';
@@ -23,6 +24,15 @@ class DokumentasiProvider extends ChangeNotifier {
   List<FotoDokumentasi> _daftar = [];
   List<FotoDokumentasi> get daftar => List.unmodifiable(_daftar);
   List<FotoDokumentasi> get daftarFoto => daftar;
+
+  List<Kategori> _daftarKategori = [];
+  List<Kategori> get daftarKategori => List.unmodifiable(_daftarKategori);
+
+  String? _kategoriTerpilih;
+  String? get kategoriTerpilih => _kategoriTerpilih;
+
+  String _kataKunciAktif = '';
+  bool _terbaruDulu = true;
 
   bool _memuat = false;
   bool get memuat => _memuat;
@@ -51,7 +61,18 @@ class DokumentasiProvider extends ChangeNotifier {
     _memuat = true;
     notifyListeners();
     try {
-      _daftar = await _repository.getAll();
+      _daftarKategori = await _repository.getAllKategori();
+      if (_kataKunciAktif.isNotEmpty) {
+        _daftar = await _repository.search(
+          _kataKunciAktif,
+          kategoriId: _kategoriTerpilih,
+        );
+      } else {
+        _daftar = await _repository.getAllTerurut(
+          terbaruDulu: _terbaruDulu,
+          kategoriId: _kategoriTerpilih,
+        );
+      }
     } catch (e) {
       _pesanError = 'Gagal memuat data dokumentasi: $e';
     } finally {
@@ -90,14 +111,41 @@ class DokumentasiProvider extends ChangeNotifier {
   }
 
   Future<void> cari(String kataKunci) async {
-    _daftar = kataKunci.trim().isEmpty
-        ? await _repository.getAll()
-        : await _repository.search(kataKunci.trim());
+    _kataKunciAktif = kataKunci.trim();
+    _daftar = _kataKunciAktif.isEmpty
+        ? await _repository.getAllTerurut(
+            terbaruDulu: _terbaruDulu,
+            kategoriId: _kategoriTerpilih,
+          )
+        : await _repository.search(
+            _kataKunciAktif,
+            kategoriId: _kategoriTerpilih,
+          );
     notifyListeners();
   }
 
   Future<void> urutkan({required bool terbaruDulu}) async {
-    _daftar = await _repository.getAllTerurut(terbaruDulu: terbaruDulu);
+    _terbaruDulu = terbaruDulu;
+    _daftar = await _repository.getAllTerurut(
+      terbaruDulu: terbaruDulu,
+      kategoriId: _kategoriTerpilih,
+    );
+    notifyListeners();
+  }
+
+  Future<void> filterKategori(String? kategoriId) async {
+    _kategoriTerpilih = kategoriId;
+    if (_kataKunciAktif.isNotEmpty) {
+      _daftar = await _repository.search(
+        _kataKunciAktif,
+        kategoriId: _kategoriTerpilih,
+      );
+    } else {
+      _daftar = await _repository.getAllTerurut(
+        terbaruDulu: _terbaruDulu,
+        kategoriId: _kategoriTerpilih,
+      );
+    }
     notifyListeners();
   }
 
@@ -111,6 +159,8 @@ class DokumentasiProvider extends ChangeNotifier {
         judul: 'Contoh: Gerbang Kampus',
         keterangan: 'Data contoh hasil impor batch',
         waktuAmbil: sekarang,
+        lokasi: 'Kampus Terpadu',
+        kategoriId: 'fasilitas',
       ),
       FotoDokumentasi(
         id: 'contoh-2',
@@ -119,6 +169,8 @@ class DokumentasiProvider extends ChangeNotifier {
         judul: 'Contoh: Ruang Praktikum',
         keterangan: 'Data contoh hasil impor batch',
         waktuAmbil: sekarang.subtract(const Duration(minutes: 5)),
+        lokasi: 'Gedung Lab Lantai 2',
+        kategoriId: 'kegiatan',
       ),
     ]);
     await muat();
@@ -163,6 +215,7 @@ class DokumentasiProvider extends ChangeNotifier {
         judul: judul.isEmpty ? 'Dokumentasi $id' : judul,
         keterangan: keterangan,
         waktuAmbil: sekarang,
+        kategoriId: _kategoriTerpilih ?? 'umum',
       );
       await tambah(foto);
       return true;

@@ -17,6 +17,7 @@ class _EditDokumentasiDialogState extends State<EditDokumentasiDialog> {
   late final TextEditingController _judul;
   late final TextEditingController _keterangan;
   late final TextEditingController _lokasi;
+  String? _kategoriId;
 
   @override
   void initState() {
@@ -24,6 +25,7 @@ class _EditDokumentasiDialogState extends State<EditDokumentasiDialog> {
     _judul = TextEditingController(text: widget.foto.judul);
     _keterangan = TextEditingController(text: widget.foto.keterangan);
     _lokasi = TextEditingController(text: widget.foto.lokasi);
+    _kategoriId = widget.foto.kategoriId;
   }
 
   @override
@@ -36,6 +38,10 @@ class _EditDokumentasiDialogState extends State<EditDokumentasiDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final daftarKategori = context.watch<DokumentasiProvider>().daftarKategori;
+    final kategoriValid = daftarKategori.any((k) => k.id == _kategoriId)
+        ? _kategoriId
+        : null;
     return AlertDialog(
       title: const Text('Edit Dokumentasi'),
       content: Form(
@@ -62,6 +68,24 @@ class _EditDokumentasiDialogState extends State<EditDokumentasiDialog> {
               controller: _lokasi,
               decoration: const InputDecoration(labelText: 'Lokasi'),
             ),
+            if (daftarKategori.isNotEmpty)
+              DropdownButtonFormField<String?>(
+                initialValue: kategoriValid,
+                decoration: const InputDecoration(labelText: 'Kategori'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Tanpa Kategori'),
+                  ),
+                  ...daftarKategori.map(
+                    (k) => DropdownMenuItem<String?>(
+                      value: k.id,
+                      child: Text(k.nama),
+                    ),
+                  ),
+                ],
+                onChanged: (nilai) => setState(() => _kategoriId = nilai),
+              ),
           ],
         ),
       ),
@@ -77,6 +101,7 @@ class _EditDokumentasiDialogState extends State<EditDokumentasiDialog> {
               judul: _judul.text.trim(),
               keterangan: _keterangan.text.trim(),
               lokasi: _lokasi.text.trim(),
+              kategoriId: _kategoriId,
             );
             await context.read<DokumentasiProvider>().perbarui(hasil);
             if (context.mounted) Navigator.pop(context);

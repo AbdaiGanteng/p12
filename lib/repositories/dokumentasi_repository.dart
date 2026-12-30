@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../data/database_helper.dart';
 import '../models/foto_dokumentasi.dart';
+import '../models/kategori.dart';
 
 class DokumentasiRepository {
   final DatabaseHelper _databaseHelper;
@@ -10,6 +11,13 @@ class DokumentasiRepository {
       : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
 
   Future<Database> get _db => _databaseHelper.database;
+
+  static const String _selectJoin = '''
+    SELECT d.*, k.nama AS nama_kategori
+    FROM ${DatabaseHelper.tabelDokumentasi} d
+    LEFT JOIN ${DatabaseHelper.tabelKategori} k
+      ON d.kategori_id = k.id
+  ''';
 
   Future<void> insert(FotoDokumentasi foto) async {
     final db = await _db;
@@ -22,20 +30,17 @@ class DokumentasiRepository {
 
   Future<List<FotoDokumentasi>> getAll() async {
     final db = await _db;
-    final baris = await db.query(
-      DatabaseHelper.tabelDokumentasi,
-      orderBy: 'waktu_ambil DESC',
+    final baris = await db.rawQuery(
+      '$_selectJoin ORDER BY d.waktu_ambil DESC',
     );
     return baris.map(FotoDokumentasi.fromMap).toList();
   }
 
   Future<FotoDokumentasi?> getById(String id) async {
     final db = await _db;
-    final baris = await db.query(
-      DatabaseHelper.tabelDokumentasi,
-      where: 'id = ?',
-      whereArgs: [id],
-      limit: 1,
+    final baris = await db.rawQuery(
+      '$_selectJoin WHERE d.id = ? LIMIT 1',
+      [id],
     );
     if (baris.isEmpty) return null;
     return FotoDokumentasi.fromMap(baris.first);
@@ -60,25 +65,70 @@ class DokumentasiRepository {
     );
   }
 
-  Future<List<FotoDokumentasi>> search(String kataKunci) async {
+  Future<List<FotoDokumentasi>> search(
+    String kataKunci, {
+    String? kategoriId,
+  }) async {
     final db = await _db;
     final pola = '%$kataKunci%';
-    final baris = await db.query(
-      DatabaseHelper.tabelDokumentasi,
-      where: 'judul LIKE ? OR keterangan LIKE ?',
-      whereArgs: [pola, pola],
-      orderBy: 'waktu_ambil DESC',
+    if (kategoriId != null && kategoriId.isNotEmpty) {
+      final baris = await db.rawQuery(
+        '$_selectJoin WHERE (d.judul LIKE ? OR d.keterangan LIKE ?) AND d.kategori_id = ? ORDER BY d.waktu_ambil DESC',
+        [pola, pola, kategoriId],
+      );
+      return baris.map(FotoDokumentasi.fromMap).toList();
+    }
+    final baris = await db.rawQuery(
+      '$_selectJoin WHERE d.judul LIKE ? OR d.keterangan LIKE ? ORDER BY d.waktu_ambil DESC',
+      [pola, pola],
     );
     return baris.map(FotoDokumentasi.fromMap).toList();
   }
 
-  Future<List<FotoDokumentasi>> getAllTerurut({bool terbaruDulu = true}) async {
+  Future<List<FotoDokumentasi>> getAllTerurut({
+    bool terbaruDulu = true,
+    String? kategoriId,
+  }) async {
     final db = await _db;
-    final baris = await db.query(
-      DatabaseHelper.tabelDokumentasi,
-      orderBy: terbaruDulu ? 'waktu_ambil DESC' : 'waktu_ambil ASC',
+    final arah = terbaruDulu ? 'DESC' : 'ASC';
+    if (kategoriId != null && kategoriId.isNotEmpty) {
+      final baris = await db.rawQuery(
+        '$_selectJoin WHERE d.kategori_id = ? ORDER BY d.waktu_ambil $arah',
+        [kategoriId],
+      );
+      return baris.map(FotoDokumentasi.fromMap).toList();
+    }
+    final baris = await db.rawQuery(
+      '$_selectJoin ORDER BY d.waktu_ambil $arah',
     );
     return baris.map(FotoDokumentasi.fromMap).toList();
+  }
+
+  Future<List<FotoDokumentasi>> getByKategori(String kategoriId) async {
+    final db = await _db;
+    final baris = await db.rawQuery(
+      '$_selectJoin WHERE d.kategori_id = ? ORDER BY d.waktu_ambil DESC',
+      [kategoriId],
+    );
+    return baris.map(FotoDokumentasi.fromMap).toList();
+  }
+
+  Future<List<Kategori>> getAllKategori() async {
+    final db = await _db;
+    final baris = await db.query(
+      DatabaseHelper.tabelKategori,
+      orderBy: 'nama ASC',
+    );
+    return baris.map(Kategori.fromMap).toList();
+  }
+
+  Future<void> insertKategori(Kategori kategori) async {
+    final db = await _db;
+    await db.insert(
+      DatabaseHelper.tabelKategori,
+      kategori.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> insertBatch(List<FotoDokumentasi> daftar) async {
