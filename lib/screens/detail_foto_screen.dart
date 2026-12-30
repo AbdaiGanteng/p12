@@ -117,6 +117,9 @@ class DetailFotoScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (fotoAktif.namaKategori != null &&
+                    fotoAktif.namaKategori!.isNotEmpty)
+                  Text('Kategori: ${fotoAktif.namaKategori}'),
                 if (fotoAktif.keterangan.isNotEmpty) Text(fotoAktif.keterangan),
                 if (fotoAktif.lokasi.isNotEmpty)
                   Text('Lokasi: ${fotoAktif.lokasi}'),

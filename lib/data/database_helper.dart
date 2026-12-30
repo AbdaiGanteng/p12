@@ -7,7 +7,15 @@ class DatabaseHelper {
 
   static const String namaDatabase = 'katalog_dokumentasi.db';
   static const String tabelDokumentasi = 'dokumentasi';
-  static const int versiDatabase = 2;
+  static const String tabelKategori = 'kategori';
+  static const int versiDatabase = 3;
+
+  static const List<Map<String, String>> kategoriBawaan = [
+    {'id': 'umum', 'nama': 'Umum'},
+    {'id': 'fasilitas', 'nama': 'Fasilitas'},
+    {'id': 'kegiatan', 'nama': 'Kegiatan'},
+    {'id': 'inspeksi', 'nama': 'Inspeksi'},
+  ];
 
   Database? _database;
 
@@ -22,12 +30,25 @@ class DatabaseHelper {
     return openDatabase(
       path,
       version: versiDatabase,
+      onConfigure: _konfigurasi,
       onCreate: _buatTabel,
       onUpgrade: _migrasi,
     );
   }
 
+  Future<void> _konfigurasi(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+
   Future<void> _buatTabel(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE $tabelKategori (
+        id TEXT PRIMARY KEY,
+        nama TEXT NOT NULL
+      )
+    ''');
+    await _isiKategoriBawaan(db);
+
     await db.execute('''
       CREATE TABLE $tabelDokumentasi (
         id TEXT PRIMARY KEY,
@@ -36,7 +57,8 @@ class DatabaseHelper {
         path_permanen TEXT,
         keterangan TEXT,
         waktu_ambil TEXT NOT NULL,
-        lokasi TEXT
+        lokasi TEXT,
+        kategori_id TEXT REFERENCES $tabelKategori(id)
       )
     ''');
   }
@@ -45,6 +67,28 @@ class DatabaseHelper {
     if (oldVersion < 2) {
       await db.execute(
         'ALTER TABLE $tabelDokumentasi ADD COLUMN lokasi TEXT',
+      );
+    }
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS $tabelKategori (
+          id TEXT PRIMARY KEY,
+          nama TEXT NOT NULL
+        )
+      ''');
+      await _isiKategoriBawaan(db);
+      await db.execute(
+        'ALTER TABLE $tabelDokumentasi ADD COLUMN kategori_id TEXT REFERENCES $tabelKategori(id)',
+      );
+    }
+  }
+
+  Future<void> _isiKategoriBawaan(Database db) async {
+    for (final item in kategoriBawaan) {
+      await db.insert(
+        tabelKategori,
+        item,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
       );
     }
   }

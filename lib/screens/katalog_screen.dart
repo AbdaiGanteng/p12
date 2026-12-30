@@ -99,6 +99,34 @@ class _KatalogScreenState extends State<KatalogScreen> {
               onChanged: provider.cari,
             ),
           ),
+          if (provider.daftarKategori.isNotEmpty)
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: const Text('Semua'),
+                      selected: provider.kategoriTerpilih == null,
+                      onSelected: (_) => provider.filterKategori(null),
+                    ),
+                  ),
+                  ...provider.daftarKategori.map(
+                    (kat) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(kat.nama),
+                        selected: provider.kategoriTerpilih == kat.id,
+                        onSelected: (_) => provider.filterKategori(kat.id),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: provider.memuat
                 ? const Center(child: CircularProgressIndicator())
@@ -127,6 +155,9 @@ class _KatalogScreenState extends State<KatalogScreen> {
                             title: Text(foto.judul),
                             subtitle: Text(
                               [
+                                if (foto.namaKategori != null &&
+                                    foto.namaKategori!.isNotEmpty)
+                                  'Kategori: ${foto.namaKategori}',
                                 if (foto.keterangan.isNotEmpty) foto.keterangan,
                                 if (foto.lokasi.isNotEmpty)
                                   'Lokasi: ${foto.lokasi}',

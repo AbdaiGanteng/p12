@@ -6,6 +6,8 @@ class FotoDokumentasi {
   final String keterangan;
   final DateTime waktuAmbil;
   final String lokasi;
+  final String? kategoriId;
+  final String? namaKategori;
 
   const FotoDokumentasi({
     required this.id,
@@ -15,6 +17,8 @@ class FotoDokumentasi {
     this.keterangan = '',
     required this.waktuAmbil,
     this.lokasi = '',
+    this.kategoriId,
+    this.namaKategori,
   });
 
   /// Path yang ditampilkan UI: utamakan berkas permanen.
@@ -25,6 +29,8 @@ class FotoDokumentasi {
     String? judul,
     String? keterangan,
     String? lokasi,
+    String? kategoriId,
+    String? namaKategori,
   }) {
     return FotoDokumentasi(
       id: id,
@@ -34,6 +40,8 @@ class FotoDokumentasi {
       keterangan: keterangan ?? this.keterangan,
       waktuAmbil: waktuAmbil,
       lokasi: lokasi ?? this.lokasi,
+      kategoriId: kategoriId ?? this.kategoriId,
+      namaKategori: namaKategori ?? this.namaKategori,
     );
   }
 
@@ -45,6 +53,7 @@ class FotoDokumentasi {
         'keterangan': keterangan,
         'waktuAmbil': waktuAmbil.toIso8601String(),
         'lokasi': lokasi,
+        'kategoriId': kategoriId,
       };
 
   factory FotoDokumentasi.fromJson(Map<String, dynamic> json) {
@@ -56,6 +65,7 @@ class FotoDokumentasi {
       keterangan: (json['keterangan'] as String?) ?? '',
       waktuAmbil: DateTime.parse(json['waktuAmbil'] as String),
       lokasi: (json['lokasi'] as String?) ?? '',
+      kategoriId: json['kategoriId'] as String?,
     );
   }
 
@@ -68,6 +78,7 @@ class FotoDokumentasi {
       'keterangan': keterangan,
       'waktu_ambil': waktuAmbil.toIso8601String(),
       'lokasi': lokasi,
+      'kategori_id': kategoriId,
     };
   }
 
@@ -80,6 +91,8 @@ class FotoDokumentasi {
       keterangan: (map['keterangan'] as String?) ?? '',
       waktuAmbil: DateTime.parse(map['waktu_ambil'] as String),
       lokasi: (map['lokasi'] as String?) ?? '',
+      kategoriId: map['kategori_id'] as String?,
+      namaKategori: map['nama_kategori'] as String?,
     );
   }
 }
