@@ -7,7 +7,7 @@ class DatabaseHelper {
 
   static const String namaDatabase = 'katalog_dokumentasi.db';
   static const String tabelDokumentasi = 'dokumentasi';
-  static const int versiDatabase = 1;
+  static const int versiDatabase = 2;
 
   Database? _database;
 
@@ -35,17 +35,17 @@ class DatabaseHelper {
         path_foto TEXT NOT NULL,
         path_permanen TEXT,
         keterangan TEXT,
-        waktu_ambil TEXT NOT NULL
+        waktu_ambil TEXT NOT NULL,
+        lokasi TEXT
       )
     ''');
   }
 
   Future<void> _migrasi(Database db, int oldVersion, int newVersion) async {
-    // Kerangka migrasi: dijalankan bila versiDatabase dinaikkan.
-    // Contoh untuk versi 2 (dilatih pada Latihan 3):
-    // if (oldVersion < 2) {
-    //   await db.execute(
-    //       'ALTER TABLE $tabelDokumentasi ADD COLUMN lokasi TEXT');
-    // }
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE $tabelDokumentasi ADD COLUMN lokasi TEXT',
+      );
+    }
   }
 }

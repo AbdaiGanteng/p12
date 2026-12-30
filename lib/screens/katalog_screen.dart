@@ -126,7 +126,12 @@ class _KatalogScreenState extends State<KatalogScreen> {
                                   ),
                             title: Text(foto.judul),
                             subtitle: Text(
-                              '${foto.keterangan}\n${foto.waktuAmbil}',
+                              [
+                                if (foto.keterangan.isNotEmpty) foto.keterangan,
+                                if (foto.lokasi.isNotEmpty)
+                                  'Lokasi: ${foto.lokasi}',
+                                '${foto.waktuAmbil}',
+                              ].join('\n'),
                             ),
                             isThreeLine: true,
                             onTap: () {
