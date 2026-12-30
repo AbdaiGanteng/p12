@@ -118,6 +118,8 @@ class DetailFotoScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (fotoAktif.keterangan.isNotEmpty) Text(fotoAktif.keterangan),
+                if (fotoAktif.lokasi.isNotEmpty)
+                  Text('Lokasi: ${fotoAktif.lokasi}'),
                 Text('Diambil: ${formatTanggal(fotoAktif.waktuAmbil)}'),
                 const SizedBox(height: 8),
                 Text(
