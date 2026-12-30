@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../data/database_helper.dart';
 import '../models/foto_dokumentasi.dart';
 import '../models/kategori.dart';
+import '../models/statistik_item.dart';
 
 class DokumentasiRepository {
   final DatabaseHelper _databaseHelper;
@@ -129,6 +130,30 @@ class DokumentasiRepository {
       kategori.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  Future<List<StatistikItem>> statistikPerKategori() async {
+    final db = await _db;
+    final baris = await db.rawQuery('''
+      SELECT COALESCE(k.nama, 'Tanpa Kategori') AS label, COUNT(*) AS jumlah
+      FROM ${DatabaseHelper.tabelDokumentasi} d
+      LEFT JOIN ${DatabaseHelper.tabelKategori} k
+        ON d.kategori_id = k.id
+      GROUP BY d.kategori_id
+      ORDER BY jumlah DESC
+    ''');
+    return baris.map(StatistikItem.fromMap).toList();
+  }
+
+  Future<List<StatistikItem>> statistikPerBulan() async {
+    final db = await _db;
+    final baris = await db.rawQuery('''
+      SELECT substr(waktu_ambil, 1, 7) AS label, COUNT(*) AS jumlah
+      FROM ${DatabaseHelper.tabelDokumentasi}
+      GROUP BY substr(waktu_ambil, 1, 7)
+      ORDER BY label DESC
+    ''');
+    return baris.map(StatistikItem.fromMap).toList();
   }
 
   Future<void> insertBatch(List<FotoDokumentasi> daftar) async {

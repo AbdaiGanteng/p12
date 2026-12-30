@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/foto_dokumentasi.dart';
 import '../models/kategori.dart';
+import '../models/statistik_item.dart';
 import '../repositories/dokumentasi_repository.dart';
 import '../services/kamera_service.dart';
 import '../services/penyimpanan_service.dart';
@@ -148,6 +149,12 @@ class DokumentasiProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  Future<List<StatistikItem>> statistikPerKategori() =>
+      _repository.statistikPerKategori();
+
+  Future<List<StatistikItem>> statistikPerBulan() =>
+      _repository.statistikPerBulan();
 
   Future<void> imporDataContoh() async {
     final sekarang = DateTime.now();

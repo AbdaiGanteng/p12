@@ -8,6 +8,7 @@ import '../utils/format_ukuran.dart';
 import 'daftar_berkas_screen.dart';
 import 'detail_foto_screen.dart';
 import 'galeri_screen.dart';
+import 'statistik_screen.dart';
 
 class KatalogScreen extends StatefulWidget {
   const KatalogScreen({super.key});
@@ -63,6 +64,16 @@ class _KatalogScreenState extends State<KatalogScreen> {
             icon: const Icon(Icons.library_add),
             tooltip: 'Impor data contoh',
             onPressed: () => provider.imporDataContoh(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Statistik',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StatistikScreen()),
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.photo_library),
