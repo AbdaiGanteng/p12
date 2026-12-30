@@ -7,6 +7,7 @@ import '../models/foto_dokumentasi.dart';
 import '../providers/dokumentasi_provider.dart';
 import '../utils/format_ukuran.dart';
 import '../utils/izin_perangkat.dart';
+import 'edit_dokumentasi_dialog.dart';
 
 class DetailFotoScreen extends StatelessWidget {
   final FotoDokumentasi foto;
@@ -64,11 +65,32 @@ class DetailFotoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final daftar = context.watch<DokumentasiProvider>().daftar;
+    final fotoAktif = daftar.cast<FotoDokumentasi?>().firstWhere(
+          (item) => item?.id == foto.id,
+          orElse: () => foto,
+        )!;
     final berkas = File(pathFoto);
     return Scaffold(
       appBar: AppBar(
-        title: Text(foto.judul),
+        title: Text(fotoAktif.judul),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit Dokumentasi',
+            onPressed: () => showDialog(
+              context: context,
+              builder: (_) => EditDokumentasiDialog(foto: fotoAktif),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete),
+            tooltip: 'Hapus Dokumentasi',
+            onPressed: () async {
+              await context.read<DokumentasiProvider>().hapus(fotoAktif);
+              if (context.mounted) Navigator.pop(context);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.save_alt),
             tooltip: 'Ekspor ke Galeri',
@@ -95,8 +117,8 @@ class DetailFotoScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (foto.keterangan.isNotEmpty) Text(foto.keterangan),
-                Text('Diambil: ${formatTanggal(foto.waktuAmbil)}'),
+                if (fotoAktif.keterangan.isNotEmpty) Text(fotoAktif.keterangan),
+                Text('Diambil: ${formatTanggal(fotoAktif.waktuAmbil)}'),
                 const SizedBox(height: 8),
                 Text(
                   'Path: $pathFoto',
